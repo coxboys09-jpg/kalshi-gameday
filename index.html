@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>Jeff's Parlay Tracker</title>
+<style>
+:root{--bg:#0b0f17;--card:#141b29;--card2:#1b2436;--line:#25314a;--tx:#eef3fb;--mut:#8b9ab5;--grn:#22d36b;--red:#ff3b4e;--amb:#ffb020;--blu:#4da3ff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.35}
+.wrap{max-width:1180px;margin:0 auto;padding:12px 12px 60px}
+h1{font-size:20px;margin:6px 0 10px;letter-spacing:.3px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600;cursor:pointer}
+.btn.on{background:#12351f;border-color:#1c6b3a;color:var(--grn)}
+.btn:active{transform:scale(.97)}
+.hero{background:linear-gradient(135deg,#17233a,#101826);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.hero.busted{background:linear-gradient(135deg,#3a1219,#1a0b10);border-color:#7a2230}
+.hero.won{background:linear-gradient(135deg,#0f3a22,#0b1a12);border-color:#1c8b4a}
+.big{font-size:44px;font-weight:800;line-height:1}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+.stat{min-width:120px}.stat .l{color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.8px}.stat .v{font-size:24px;font-weight:700}
+.pips{display:flex;gap:6px;margin:12px 0 4px;flex-wrap:wrap}
+.pip{width:26px;height:26px;border-radius:50%;background:#2a3550;border:2px solid #3a4870;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+.pip.s{background:var(--grn);border-color:var(--grn);color:#04210f}.pip.m{background:var(--red);border-color:var(--red)}.pip.rz{background:var(--red);border-color:#fff;animation:pulse 1s infinite}.pip.l{background:#27406b;border-color:var(--blu)}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:800;letter-spacing:.6px}
+.b-alive{background:#12351f;color:var(--grn)}.b-bust{background:#4a1520;color:#ff8a98}.b-win{background:var(--grn);color:#04210f}
+.sub{color:var(--mut);font-size:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){.grid{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;position:relative;overflow:hidden}
+.card.scored{border-color:#1c6b3a;background:linear-gradient(180deg,#10261a,var(--card))}
+.card.missed{border-color:#7a2230;background:linear-gradient(180deg,#2a1017,var(--card));opacity:.92}
+.card.rz{border:2px solid var(--red);animation:glow 1.1s infinite;background:linear-gradient(180deg,#34121a,var(--card))}
+.card.live{border-color:var(--blu)}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,59,78,.0)}50%{box-shadow:0 0 22px 4px rgba(255,59,78,.55)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.rzbanner{background:var(--red);color:#fff;font-weight:900;letter-spacing:1.5px;text-align:center;padding:6px;margin:-14px -14px 10px;animation:pulse 1s infinite}
+.name{font-size:23px;font-weight:800}.pos{color:var(--mut);font-size:14px;font-weight:600}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.score{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:26px;font-weight:800}
+.score img{width:30px;height:30px;object-fit:contain}.score .t{display:flex;align-items:center;gap:6px;opacity:.75}.score .t.mine{opacity:1}
+.poss{color:var(--amb);font-size:15px;font-weight:700}
+.clock{font-weight:700;color:var(--blu)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:15px;font-weight:600}
+.chip b{color:#fff}.chip.td{background:#12351f;border-color:#1c6b3a;color:var(--grn)}
+.bar{height:9px;background:#26314a;border-radius:9px;overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blu),var(--grn))}
+.last{color:var(--mut);font-size:14px;margin-top:6px}
+h2{font-size:18px;margin:22px 0 4px}
+.watch{display:grid;grid-template-columns:1fr;gap:8px}
+@media(min-width:900px){.watch{grid-template-columns:1fr 1fr}}
+.w{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.w.rz{border-color:var(--red);background:#2a121a}
+.w a{color:var(--blu);font-weight:700;text-decoration:none}
+.mult{font-size:24px;font-weight:800;color:var(--amb);text-align:right}
+.up{color:var(--grn)}.dn{color:#ff8a98}
+.tag{background:var(--red);color:#fff;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:800;margin-left:4px}
+.tag.live{background:var(--blu)}
+.note{color:var(--mut);font-size:13px;margin-top:18px}
+.warn{background:#3a2a0a;border:1px solid #7a5a12;color:#ffd27a;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
+#toasts{position:fixed;left:8px;right:8px;top:8px;z-index:50;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;background:#222c44;border:2px solid var(--amb);border-radius:12px;padding:12px 14px;font-weight:700;font-size:18px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+.toast.good{border-color:var(--grn)}.toast.bad{border-color:var(--red)}.toast.rz{border-color:var(--red);background:#4a1520}
+.log{font-size:14px;color:var(--mut)}.log div{padding:3px 0;border-bottom:1px solid #1b2436}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:380px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+input{background:#0e1422;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:10px;font-size:17px;width:100%;margin:4px 0 12px}
+</style></head><body>
+<div id="toasts"></div>
+<div class="wrap">
+ <div class="top"><h1>🏈 Jeff's Parlay Tracker</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bNotif">🔔 Turn on alerts</button><button class="btn" id="bPos">⚙️ My position</button></div></div>
+ <div id="warn"></div>
+ <div id="hero" class="hero"><div class="sub">Loading live data…</div></div>
+ <div id="cards" class="grid"></div>
+ <h2>💰 Big payout watch</h2>
+ <div class="sub">Other live Kalshi markets on today's games: cheap Yes prices that are climbing, or whose team has the ball inside the 20. Information only.</div>
+ <div id="watch" class="watch" style="margin-top:8px"></div>
+ <h2>📜 Alert log</h2><div id="log" class="log"><div>Nothing yet.</div></div>
+ <div class="note">For entertainment and information only, not financial or betting advice. This page only reads public Kalshi and ESPN data. It never places trades and never asks for a Kalshi login. Prices are Kalshi "Yes" asks; payout multiple = $1 ÷ price (before fees).</div>
+</div>
+<dialog id="dlg"><form method="dialog"><b>My position</b><div class="sub">Saved only in this browser.</div>
+ <label class="sub">Contracts held</label><input id="iC" inputmode="decimal" placeholder="e.g. 6666.66">
+ <label class="sub">Total cost ($)</label><input id="iCost" inputmode="decimal" placeholder="e.g. 10">
+ <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" value="x">Cancel</button><button class="btn on" id="iSave" value="ok">Save</button></div></form></dialog>
+<script>
+"use strict";
+var PARLAY="KXMVECROSSCATEGORY-S2026SUTSVBHWFX3YBQWY-7ZOAXSGFP";
+var NTFY="https://ntfy.sh/kgd-jeff-ec3fa90b2650/json?poll=1&since=5m";
+var RAW="https://raw.githubusercontent.com/coxboys09-jpg/kalshi-gameday/";
+var ESPN="https://site.api.espn.com/apis/site/v2/sports/football/nfl/";
+var LEGS=[
+ {id:"KXNFLTD-26DEC13ATLCLE-CLEKCONCEPCION1-1",name:"KC Concepcion Jr.",ev:"ATLCLE",tm:"CLE"},
+ {id:"KXNFLTD-26DEC13BUFGB-BUFJCOOK4-1",name:"James Cook III",ev:"BUFGB",tm:"BUF"},
+ {id:"KXNFLTD-26DEC13BUFGB-GBMGOLDEN0-1",name:"Matthew Golden",ev:"BUFGB",tm:"GB"},
+ {id:"KXNFLTD-26DEC13CHIMIA-CHIRODUNZE15-1",name:"Rome Odunze",ev:"CHIMIA",tm:"CHI"},
+ {id:"KXNFLTD-26DEC13KCCIN-KCJDOWNS2-1",name:"Josh Downs",ev:"KCCIN",tm:"KC"},
+ {id:"KXNFLTD-26DEC13LARSF-SFMEVANS5-1",name:"Mike Evans",ev:"LARSF",tm:"SF"},
+ {id:"KXNFLTD-26DEC13NOCAR-CARCHUBBARD30-1",name:"Chuba Hubbard",ev:"NOCAR",tm:"CAR"},
+ {id:"KXNFLTD-26DEC13NYGSEA-SEAABARNER88-1",name:"AJ Barner",ev:"NYGSEA",tm:"SEA"},
+ {id:"KXNFLTD-26DEC13TBBAL-TBBIRVING7-1",name:"Bucky Irving",ev:"TBBAL",tm:"TB"},
+ {id:"KXNFLTD-26DEC13TENDET-DETSLAPORTA87-1",name:"Sam LaPorta",ev:"TENDET",tm:"DET"}];
+var K2E={WAS:"WSH",JAC:"JAX"}, E2K={WSH:"WAS",JAX:"JAC"};
+var ek=function(c){return K2E[c]||c}, kk=function(c){return E2K[c]||c};
+var $=function(i){return document.getElementById(i)};
+var S={games:{},sums:{},kal:null,kalAt:0,kalTs:0,kalSrc:"",espnAt:0,lastPtr:"",cycle:0,prev:null,firstDone:false,log:[],err:{}};
+var pos=(function(){try{return JSON.parse(localStorage.getItem("kgd.pos")||"null")}catch(e){return null}})();
+(function(){var q=new URLSearchParams(location.search);if(q.get("c")){pos={c:parseFloat(q.get("c")),cost:parseFloat(q.get("cost")||"0")};localStorage.setItem("kgd.pos",JSON.stringify(pos));history.replaceState(null,"",location.pathname)}})();
+function fmt$(n){return (n<0?"-":"")+"$"+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function pct(p){return p==null?"–":(p>=0.1?(p*100).toFixed(0):(p*100).toFixed(1))+"%"}
+function ct(ms){return new Date(ms).toLocaleTimeString("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit",second:"2-digit"})+" CT"}
+function ctk(iso){return new Date(iso).toLocaleTimeString("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit"})+" CT"}
+function norm(s){return (s||"").toLowerCase().replace(/[.'’]/g,"").replace(/\b(jr|sr|ii|iii|iv)\b/g,"").replace(/\s+/g," ").trim()}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function jget(url,ms){var c=new AbortController();var t=setTimeout(function(){c.abort()},ms||9000);return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error(r.status);return r}) }
+
+/* ---------- ESPN ---------- */
+function loadEspn(){
+ return jget(ESPN+"scoreboard?limit=100").then(function(r){return r.json()}).then(function(sb){
+  var g={};
+  (sb.events||[]).forEach(function(e){
+   var c=e.competitions[0],home,away;c.competitors.forEach(function(t){if(t.homeAway==="home")home=t;else away=t});
+   var sit=c.situation||null;
+   g[e.id]={id:e.id,date:e.date,state:e.status.type.state,name:e.status.type.name,detail:e.status.type.shortDetail,period:e.status.period,clock:e.status.displayClock,
+    home:{id:home.team.id,ab:home.team.abbreviation,score:+home.score||0,logo:home.team.logo},away:{id:away.team.id,ab:away.team.abbreviation,score:+away.score||0,logo:away.team.logo},
+    sit:sit?{rz:!!sit.isRedZone,poss:sit.possession,dd:sit.downDistanceText||sit.shortDownDistanceText||"",pt:sit.possessionText||"",last:(sit.lastPlay&&sit.lastPlay.text)||""}:null};
+  });
+  S.games=g;S.espnAt=Date.now();S.err.espn=null;
+ }).catch(function(e){S.err.espn=String(e)});
+}
+function gameFor(leg){
+ var a=ek(leg.tm);
+ for(var id in S.games){var g=S.games[id];
+  var k1=kk(g.away.ab)+kk(g.home.ab);
+  if(k1===leg.ev||g.away.ab+g.home.ab===leg.ev) return g}
+ return null;
+}
+function loadSums(){
+ var ids={},need=[];
+ LEGS.forEach(function(l){var g=gameFor(l);if(g&&g.state!=="pre")ids[g.id]=1});
+ Object.keys(ids).forEach(function(id){need.push(jget(ESPN+"summary?event="+id,10000).then(function(r){return r.json()}).then(function(j){S.sums[id]=j}).catch(function(e){S.err["sum"+id]=String(e)}))});
+ return Promise.all(need);
+}
+function playerStats(leg,g){
+ var out={found:false,chips:[],tds:0,playTD:false};
+ if(!g)return out;var sm=S.sums[g.id];if(!sm)return out;
+ var n=norm(leg.name),last=n.split(" ").slice(-1)[0],tab=ek(leg.tm);
+ var teams=(sm.boxscore&&sm.boxscore.players)||[];
+ teams.forEach(function(t){
+  if(t.team.abbreviation!==tab)return;
+  t.statistics.forEach(function(cat){
+   cat.athletes.forEach(function(a){
+    var an=norm(a.athlete.displayName);
+    if(an!==n && !(an.split(" ").slice(-1)[0]===last && an.split(" ")[0][0]===n.split(" ")[0][0]))return;
+    out.found=true;
+    var L={};cat.labels.forEach(function(lb,i){L[lb]=a.stats[i]});
+    var td=parseInt(L.TD||"0",10)||0;
+    if(cat.name==="receiving"){out.chips.push({t:(L.TGTS||0)+" tgt · "+(L.REC||0)+" rec · "+(L.YDS||0)+" yds"});out.tds+=td}
+    else if(cat.name==="rushing"){out.chips.push({t:(L.CAR||0)+" car · "+(L.YDS||0)+" yds"});out.tds+=td}
+    else if(cat.name==="kickReturns"||cat.name==="puntReturns"){if(td)out.tds+=td;out.chips.push({t:(cat.name==="kickReturns"?"KR ":"PR ")+(L.NO||0)+" · "+(L.YDS||0)+" yds"})}
+    else if(cat.name==="passing"){out.chips.push({t:"pass "+(L["C/ATT"]||"")+" · "+(L.YDS||0)+" yds"})}
+    else if((cat.name==="interceptions"||cat.name==="defensive")&&td){out.tds+=td}
+   });
+  });
+ });
+ (sm.scoringPlays||[]).forEach(function(p){
+  if(!/touchdown/i.test((p.type&&p.type.text)||"")&&!/touchdown/i.test(p.text||""))return;
+  var seg=(p.text||"").split(/ from /i)[0];
+  if(norm(seg).indexOf(last)>=0 && p.team && p.team.abbreviation===tab){out.playTD=true}
+ });
+ return out;
+}
+/* ---------- Kalshi (public data via GitHub snapshot written by Jeff's box) ---------- */
+function loadKalshi(){
+ var p=jget(NTFY,8000).then(function(r){return r.text()}).then(function(t){
+  var last=null;t.split("\n").forEach(function(l){if(!l.trim())return;try{var m=JSON.parse(l);if(m.event==="message")last=JSON.parse(m.message)}catch(e){}});
+  if(!last)throw new Error("no pointer");
+  if(last.sha===S.lastPtr&&S.kal)return null;
+  return jget(RAW+last.sha+"/kalshi.json",10000).then(function(r){return r.json()}).then(function(j){S.lastPtr=last.sha;S.kalSrc="live";return j});
+ }).catch(function(){
+  return jget(RAW+"data/kalshi.json?t="+Math.floor(Date.now()/60000),10000).then(function(r){return r.json()}).then(function(j){S.kalSrc="backup";return j});
+ });
+ return p.then(function(j){if(j){S.kal=j;S.kalTs=j.ts;S.kalAt=Date.now();S.err.kal=null;
+   S.mk={};(j.markets||[]).forEach(function(m){S.mk[m.t]=m});}}).catch(function(e){S.err.kal=String(e)});
+}
+function mid(m){if(!m)return null;if(m.bid!=null&&m.ask!=null&&m.ask>0)return (m.bid+m.ask)/2;return m.last}
+
+/* ---------- Model ---------- */
+function build(){
+ var cards=LEGS.map(function(l){
+  var g=gameFor(l),m=S.mk&&S.mk[l.id],ps=playerStats(l,g);
+  var kres=m&&m.result,scored=false,missed=false;
+  if(kres==="yes"||ps.tds>0||ps.playTD)scored=true;
+  if(!scored&&(kres==="no"||(g&&g.state==="post"&&S.sums[g.id])))missed=true;
+  var mine=null,rz=false;
+  if(g){var t=(g.home.ab===ek(l.tm))?g.home:g.away;mine=t;
+   rz=!!(g.state==="in"&&g.sit&&g.sit.rz&&g.sit.poss===t.id)}
+  var live=!!(g&&g.state==="in");
+  var prob=scored?1:missed?0:mid(m);
+  var pri=rz&&!scored?0:live&&!scored&&!missed?1:(!scored&&!missed)?2:scored?3:4;
+  return {l:l,g:g,m:m,ps:ps,scored:scored,missed:missed,rz:rz&&!scored,live:live,prob:prob,pri:pri,mine:mine};
+ });
+ return cards;
+}
+function oddsLine(c){
+ if(c.scored)return '<span class="badge b-win">✅ SCORED</span>';
+ if(c.missed)return '<span class="badge b-bust">❌ MISSED</span>';
+ if(c.prob==null)return '<span class="sub">no price</span>';
+ return '<span class="badge b-alive">ALIVE</span> <span class="sub">Kalshi chance</span> <b>'+pct(c.prob)+'</b>';
+}
+function renderCard(c){
+ var g=c.g,h="",cls="card"+(c.scored?" scored":c.missed?" missed":"")+(c.rz?" rz":c.live?" live":"");
+ h+='<div class="'+cls+'">';
+ if(c.rz)h+='<div class="rzbanner">🚨 RED ZONE — '+esc(c.l.tm)+' HAS THE BALL INSIDE THE 20 🚨</div>';
+ h+='<div class="ch"><div><div class="name">'+esc(c.l.name)+'</div><div class="pos">'+esc(c.l.tm)+(g?" · "+esc(g.away.ab)+" @ "+esc(g.home.ab):"")+'</div></div><div style="text-align:right">'+oddsLine(c)+'</div></div>';
+ if(g){
+  var a=g.away,hm=g.home,mineAb=ek(c.l.tm);
+  h+='<div class="score"><span class="t'+(a.ab===mineAb?" mine":"")+'"><img src="'+esc(a.logo)+'" alt="">'+esc(a.ab)+' '+(g.state==="pre"?"":a.score)+'</span><span class="sub">@</span><span class="t'+(hm.ab===mineAb?" mine":"")+'"><img src="'+esc(hm.logo)+'" alt="">'+esc(hm.ab)+' '+(g.state==="pre"?"":hm.score)+'</span></div>';
+  if(g.state==="pre")h+='<div class="clock">Kickoff '+ctk(g.date)+'</div>';
+  else if(g.state==="post")h+='<div class="clock">FINAL</div>';
+  else{
+   var q=g.name==="STATUS_HALFTIME"?"Halftime":("Q"+g.period+" · "+g.clock);
+   h+='<div class="clock">'+esc(q)+'</div>';
+   if(g.sit){var pt=(g.sit.poss===a.id)?a.ab:(g.sit.poss===hm.id)?hm.ab:null;
+    if(pt)h+='<div class="poss">🏈 '+esc(pt)+' ball'+(pt===mineAb?" (his team)":"")+(g.sit.dd?" · "+esc(g.sit.dd):"")+(g.sit.rz&&pt!==mineAb?' <span class="tag">RZ vs his team</span>':"")+'</div>'}
+  }
+ } else h+='<div class="sub" style="margin:8px 0">Game not found on ESPN scoreboard yet.</div>';
+ var chips="";
+ if(c.ps.tds>0)chips+='<span class="chip td">🏈 '+c.ps.tds+' TD</span>';
+ c.ps.chips.forEach(function(x){chips+='<span class="chip">'+esc(x.t)+'</span>'});
+ if(!chips&&g&&g.state!=="pre")chips='<span class="chip">No stats yet</span>';
+ if(chips)h+='<div class="chips">'+chips+'</div>';
+ if(c.m&&!c.scored&&!c.missed){h+='<div class="bar"><i style="width:'+Math.min(100,(c.prob||0)*100)+'%"></i></div><div class="sub">Yes '+(c.m.bid!=null?Math.round(c.m.bid*100):"–")+"¢ / "+(c.m.ask!=null?Math.round(c.m.ask*100):"–")+"¢"+(c.m.d5!=null&&Math.abs(c.m.d5)>=0.01?' · <span class="'+(c.m.d5>0?"up":"dn")+'">'+(c.m.d5>0?"▲":"▼")+Math.round(Math.abs(c.m.d5)*100)+'¢ in 5 min</span>':"")+"</div>"}
+ if(g&&g.state==="in"&&g.sit&&g.sit.last)h+='<div class="last">Last play: '+esc(g.sit.last)+'</div>';
+ return h+"</div>";
+}
+function renderHero(cs){
+ var hit=cs.filter(function(c){return c.scored}).length,miss=cs.filter(function(c){return c.missed}).length,alive=10-hit-miss;
+ var busted=miss>0,won=hit===10,pm=S.kal&&S.kal.parlay;
+ var cls="hero"+(busted?" busted":won?" won":"");
+ var prod=1;cs.forEach(function(c){prod*=(c.prob==null?0:c.prob)});
+ var h='<div class="row"><div><div class="sub">LEGS HIT</div><div class="big">'+hit+'<span style="font-size:24px;color:var(--mut)"> / 10</span></div></div>';
+ h+='<div>'+(won?'<span class="badge b-win">🎉 ALL 10 HIT — PARLAY WINS</span>':busted?'<span class="badge b-bust">💥 PARLAY BUSTED ('+miss+' missed)</span>':'<span class="badge b-alive">STILL ALIVE · '+alive+' to go</span>')+'</div></div>';
+ h+='<div class="pips">'+cs.map(function(c){return '<div class="pip '+(c.scored?"s":c.missed?"m":c.rz?"rz":c.live?"l":"")+'" title="'+esc(c.l.name)+'">'+(c.scored?"✓":c.missed?"✕":c.l.name.split(" ")[0][0])+'</div>'}).join("")+'</div>';
+ h+='<div class="row" style="margin-top:10px">';
+ var bid=pm&&pm.bid,ask=pm&&pm.ask,pmid=pm?(pm.bid!=null&&pm.ask!=null?(pm.bid+pm.ask)/2:pm.last):null;
+ if(pm)h+='<div class="stat"><div class="l">Parlay price (Yes)</div><div class="v">'+(bid!=null?(bid*100).toFixed(2):"–")+"¢ / "+(ask!=null?(ask*100).toFixed(2):"–")+'¢</div></div>';
+ h+='<div class="stat"><div class="l">Crowd chance all 10</div><div class="v">'+(pmid!=null?pct(pmid):"–")+'</div></div>';
+ h+='<div class="stat"><div class="l">Legs-math chance</div><div class="v">'+(busted?"0%":pct(prod))+'</div></div>';
+ if(pos&&pos.c){var mx=pos.c;var now=bid!=null?bid*pos.c:null;
+  h+='<div class="stat"><div class="l">Worth if sold now</div><div class="v">'+(busted?"$0.00":now!=null?fmt$(now):"–")+'</div></div>';
+  h+='<div class="stat"><div class="l">Max payout</div><div class="v">'+fmt$(mx)+'</div></div>';
+  if(pos.cost)h+='<div class="stat"><div class="l">In: '+fmt$(pos.cost)+'</div><div class="v '+(now!=null&&now>=pos.cost?"up":"dn")+'">'+(busted?fmt$(-pos.cost):now!=null?((now-pos.cost>=0?"+":"")+fmt$(now-pos.cost)):"–")+'</div></div>'}
+ else h+='<div class="stat"><div class="l">Your position</div><div class="v"><a href="#" id="setpos" style="color:var(--blu)">set it →</a></div></div>';
+ h+='</div><div class="sub" style="margin-top:8px">Updated '+ct(Date.now())+' · ESPN '+(S.espnAt?Math.round((Date.now()-S.espnAt)/1000)+"s":"–")+' ago · Kalshi '+(S.kalTs?Math.round((Date.now()-S.kalTs)/1000)+"s":"–")+' old'+(S.kalSrc==="backup"?" (backup feed, up to 5 min late)":"")+'</div>';
+ var el=$("hero");el.className=cls;el.innerHTML=h;
+ var sp=$("setpos");if(sp)sp.onclick=function(e){e.preventDefault();openPos()};
+}
+function renderWatch(cs){
+ var legIds={};LEGS.forEach(function(l){legIds[l.id]=1});
+ var gm={};for(var id in S.games){var g=S.games[id];gm[kk(g.away.ab)+kk(g.home.ab)]=g}
+ var list=[];
+ ((S.kal&&S.kal.markets)||[]).forEach(function(m){
+  if(legIds[m.t])return;
+  var p=m.t.split("-");var evk=p[1].slice(7);var g=gm[evk];if(!g||g.state==="post")return;
+  var ask=m.ask;if(ask==null||ask<0.02||ask>0.30)return;
+  var code=p[2];var team=null;[g.away.ab,g.home.ab].forEach(function(a){if(code.indexOf(kk(a))===0||code.indexOf(a)===0)team=(g.away.ab===a?g.away:g.home)});
+  var rz=!!(g.state==="in"&&g.sit&&g.sit.rz&&team&&g.sit.poss===team.id);
+  var up=(m.d5!=null&&m.d5>=0.02)||(m.d15!=null&&m.d15>=0.03);
+  var first=/FIRSTTD/.test(p[0]);
+  if(first&&g.state==="in"&&(g.away.score+g.home.score)>0)return;
+  if(!(rz||up))return;
+  var score=(rz?10:0)+(up?4:0)+(g.state==="in"?1:0)+(m.d5||0)*20+(1/ask)/100;
+  list.push({m:m,g:g,rz:rz,up:up,first:first,ask:ask,score:score,title:m.title});
+ });
+ list.sort(function(a,b){return b.score-a.score});
+ var h=list.slice(0,14).map(function(x){
+  var m=x.m,series=m.t.split("-")[0].toLowerCase();
+  var url="https://kalshi.com/markets/"+series+"/x/"+m.ev.toLowerCase();
+  var lbl=x.first?"First TD of the game":(/: 1\+/.test(m.title)?"Anytime TD":"Multi-TD");
+  var tr=m.d5!=null&&Math.abs(m.d5)>=0.01?' <span class="'+(m.d5>0?"up":"dn")+'">'+(m.d5>0?"▲":"▼")+Math.round(Math.abs(m.d5)*100)+'¢/5m</span>':"";
+  return '<div class="w'+(x.rz?" rz":"")+'"><div><b>'+esc(m.title)+'</b>'+(x.rz?'<span class="tag">RED ZONE</span>':"")+(x.g.state==="in"?'<span class="tag live">LIVE</span>':"")+'<div class="sub">'+lbl+" · "+esc(x.g.away.ab)+" @ "+esc(x.g.home.ab)+(x.g.state==="in"?" "+x.g.away.score+"-"+x.g.home.score:"")+'</div><div class="sub">Yes '+Math.round(x.ask*100)+'¢'+tr+' · <a href="'+url+'" target="_blank" rel="noopener">view on Kalshi ↗</a></div></div><div><div class="mult">'+(1/x.ask).toFixed(x.ask<0.1?0:1)+'×</div><div class="sub" style="text-align:right">payout</div></div></div>'}).join("");
+ $("watch").innerHTML=h||'<div class="sub">Nothing flagged yet. Cheap markets that are climbing, or whose team is in the red zone, will show up here once games are live.</div>';
+}
+function render(){
+ var cs=build();
+ cs.sort(function(a,b){return a.pri-b.pri||(a.g&&b.g?(new Date(a.g.date)-new Date(b.g.date)):0)});
+ renderHero(cs);
+ $("cards").innerHTML=cs.map(renderCard).join("");
+ renderWatch(cs);
+ var w="";
+ if(S.err.espn)w+='<div class="warn">ESPN game feed hiccup ('+esc(S.err.espn)+'), retrying…</div>';
+ if(S.err.kal||(S.kalTs&&Date.now()-S.kalTs>120000))w+='<div class="warn">Kalshi prices are stale'+(S.kalTs?" ("+Math.round((Date.now()-S.kalTs)/60000)+" min old)":"")+'. Game data above is still live from ESPN. Prices come from a feed Butch runs; if it stays stale, tell Butch.</div>';
+ $("warn").innerHTML=w;
+ detect(cs);
+}
+/* ---------- Alerts ---------- */
+var ac=null;
+function tone(seq){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();var t=ac.currentTime;seq.forEach(function(s){var o=ac.createOscillator(),g=ac.createGain();o.type=s[2]||"square";o.frequency.value=s[0];g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.35,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+s[1]);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+s[1]+0.02);t+=s[1]})}catch(e){}}
+var SND={rz:[[880,.18],[660,.18],[880,.18],[660,.18],[880,.3]],td:[[523,.12,"triangle"],[659,.12,"triangle"],[784,.12,"triangle"],[1047,.35,"triangle"]],bust:[[330,.25,"sawtooth"],[262,.25,"sawtooth"],[196,.5,"sawtooth"]],win:[[523,.1],[659,.1],[784,.1],[1047,.1],[784,.1],[1047,.1],[1319,.5]]};
+function notify(kind,title,body){
+ tone(SND[kind==="rz"?"rz":kind==="td"?"td":kind==="win"?"win":"bust"]);
+ var d=document.createElement("div");d.className="toast "+(kind==="rz"?"rz":kind==="bust"?"bad":"good");d.textContent=title+(body?" — "+body:"");$("toasts").appendChild(d);setTimeout(function(){d.remove()},12000);d.onclick=function(){d.remove()};
+ S.log.unshift(ct(Date.now())+" · "+title+(body?" — "+body:""));$("log").innerHTML=S.log.slice(0,40).map(function(x){return "<div>"+esc(x)+"</div>"}).join("");
+ if(navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}
+ if("Notification" in window&&Notification.permission==="granted"){
+  try{ if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(function(r){r.showNotification(title,{body:body||"",tag:title,requireInteraction:kind==="rz"})}).catch(function(){new Notification(title,{body:body})})}else new Notification(title,{body:body}) }catch(e){try{new Notification(title,{body:body})}catch(_){}}
+ }
+}
+function detect(cs){
+ var cur={};cs.forEach(function(c){cur[c.l.id]={rz:c.rz,sc:c.scored,ms:c.missed}});
+ if(S.prev&&S.firstDone){
+  cs.forEach(function(c){var p=S.prev[c.l.id],n=cur[c.l.id];if(!p)return;
+   if(!p.rz&&n.rz)notify("rz","🚨 RED ZONE: "+c.l.name+"'s team ("+c.l.tm+")",c.g?c.g.sit.dd+" · "+(c.g.sit.pt||""):"");
+   if(!p.sc&&n.sc)notify("td","✅ "+c.l.name+" SCORED!",cs.filter(function(x){return x.scored}).length+" of 10 legs hit");
+   if(!p.ms&&n.ms)notify("bust","❌ "+c.l.name+" missed — parlay busted","Game over without a TD from him");
+  });
+  var all=cs.every(function(c){return c.scored});var pall=Object.keys(S.prev).every(function(k){return S.prev[k].sc});
+  if(all&&!pall)notify("win","🎉🎉 ALL 10 HIT — YOU WIN THE PARLAY 🎉🎉","");
+ }
+ S.prev=cur;
+ if(S.kal||Object.keys(S.games).length)S.firstDone=true;
+ var hit=cs.filter(function(c){return c.scored}).length,rz=cs.some(function(c){return c.rz});
+ document.title=(rz?"🚨 RED ZONE · ":"")+hit+"/10 · Parlay Tracker";
+}
+$("bNotif").onclick=function(){
+ tone([[600,.08],[800,.08]]);
+ if(!("Notification" in window)){alert("This browser doesn't support notifications. Sounds and on-screen alerts will still work while the page is open. On iPhone, add the page to your Home Screen first.");return}
+ Notification.requestPermission().then(function(p){
+  if(p==="granted"){$("bNotif").textContent="🔔 Alerts on (tap to test)";$("bNotif").classList.add("on");notify("td","🔔 Alerts are on","This is a test.");}
+  else{$("bNotif").textContent="🔕 Alerts blocked (sound only)"}
+ });
+};
+function openPos(){$("iC").value=pos&&pos.c||"";$("iCost").value=pos&&pos.cost||"";$("dlg").showModal()}
+$("bPos").onclick=openPos;
+$("iSave").onclick=function(){var c=parseFloat($("iC").value),k=parseFloat($("iCost").value||"0");if(c>0){pos={c:c,cost:k||0};localStorage.setItem("kgd.pos",JSON.stringify(pos));render()}};
+if("Notification" in window&&Notification.permission==="granted"){$("bNotif").textContent="🔔 Alerts on (tap to test)";$("bNotif").classList.add("on")}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+/* ---------- Loop ---------- */
+var busy=false;
+function tick(){
+ if(busy)return;busy=true;S.cycle++;
+ loadEspn().then(function(){return Promise.all([loadSums(),loadKalshi()])}).then(render).catch(function(e){console.error(e)}).then(function(){busy=false});
+}
+tick();setInterval(tick,15000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)tick()});
+</script></body></html>
