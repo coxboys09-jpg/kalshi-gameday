@@ -156,8 +156,8 @@ table.bx tr.me td{background:rgba(255,176,32,.13);color:#ffe3a6}table.bx tr.me t
  <div id="warn"></div>
  <div id="hero" class="hero"><div class="sub">Loading live data…</div></div>
  <div id="cards" class="grid"></div>
- <h2>💰 Big payout watch</h2>
- <div class="sub">Other live Kalshi markets on today's games: cheap Yes prices that are climbing, or whose team has the ball inside the 20. Information only.</div>
+ <h2>🏈 Near the goal line</h2>
+ <div class="sub">Anytime-TD bets on players whose team has the ball inside the 10 (or goal-to-go), who are getting real carries or targets today, priced 15–60¢. Tagged when the price hasn't caught up yet. Not your 10 legs. Information only.</div>
  <div id="watch" class="watch" style="margin-top:8px"></div>
  <h2>📜 Alert log</h2><div id="log" class="log"><div>Nothing yet.</div></div>
  <div class="note">For entertainment and information only, not financial or betting advice. This page only reads public Kalshi and ESPN data. It never places trades and never asks for a Kalshi login. Prices are Kalshi "Yes" asks; payout multiple = $1 ÷ price (before fees).</div>
@@ -348,38 +348,69 @@ function renderHero(cs){
  var el=$("hero");el.className=cls;el.innerHTML=h;
  var sp=$("setpos");if(sp)sp.onclick=function(e){e.preventDefault();openPos()};
 }
-function renderWatch(cs){
+/* ---------- Near the goal line (likelier anytime-TD plays) ---------- */
+var WS={};/* per-game summary cache: {at,data,busy} */
+function wSum(gid){var c=WS[gid]||(WS[gid]={at:0,data:null,busy:false});
+ if(!c.busy&&Date.now()-c.at>60000){c.busy=true;jget(ESPN+"summary?event="+gid,10000).then(function(r){return r.json()}).then(function(j){c.data=j;c.at=Date.now()}).catch(function(){c.at=Date.now()-30000}).then(function(){c.busy=false;renderWatch()})}
+ return c.data;}
+function wSpot(g,team){/* inside-10 / goal-to-go for the team with the ball, from ESPN situation text */
+ var s=g.sit;if(!s||!team||s.poss!==team.id)return null;
+ var opp=(g.away.id===team.id)?g.home:g.away,m=/^([A-Z]{2,4})\s+(\d{1,2})$/.exec((s.pt||"").trim()),yds=null;
+ if(m){yds=(m[1]===opp.ab||kk(m[1])===kk(opp.ab))?+m[2]:(m[1]===team.ab||kk(m[1])===kk(team.ab))?100-(+m[2]):null}
+ var goal=/goal/i.test(s.dd||"");
+ if(yds!=null&&yds<=10||goal)return {yds:yds,goal:goal,dd:s.dd||s.pt||""};
+ return null;}
+function wUsage(sm,team){/* today's RB carries and pass-catcher targets for the team with the ball */
+ var P=((sm&&sm.boxscore&&sm.boxscore.players)||[]).filter(function(t){return t.team.id===team.id||t.team.abbreviation===team.ab})[0];if(!P)return null;
+ var cat=function(n){return (P.statistics.filter(function(c){return c.name===n})[0])||{labels:[],athletes:[]}};
+ var qb={};cat("passing").athletes.forEach(function(a){qb[a.athlete.id]=1});
+ var val=function(c,a,l){var i=c.labels.indexOf(l);return i<0?0:(parseInt(a.stats[i],10)||0)};
+ var R=cat("rushing"),C=cat("receiving"),u={},tc=0,tt=0;
+ R.athletes.forEach(function(a){if(qb[a.athlete.id])return;var n=val(R,a,"CAR");tc+=n;(u[a.athlete.id]=u[a.athlete.id]||{name:a.athlete.displayName,car:0,tgt:0,rec:0,rz:0}).car=n});
+ C.athletes.forEach(function(a){var t=val(C,a,"TGTS")||val(C,a,"REC");tt+=t;var x=(u[a.athlete.id]=u[a.athlete.id]||{name:a.athlete.displayName,car:0,tgt:0,rec:0,rz:0});x.tgt=t;x.rec=val(C,a,"REC")});
+ /* red-zone touches: plays starting inside the 20 that name him as runner/target (tacklers in parentheses ignored) */
+ var d=(sm.drives)||{},seen={};((d.previous||[]).concat(d.current?[d.current]:[])).forEach(function(dr){(dr.plays||[]).forEach(function(p){
+  if(seen[p.id])return;seen[p.id]=1;var st=p.start||{};if(!(st.yardsToEndzone>0&&st.yardsToEndzone<=20)||!st.team||st.team.id!==team.id)return;
+  var tx=(p.text||"").replace(/\([^)]*\)/g,"");for(var id in u){var nm=norm(u[id].name).split(" "),re=new RegExp("\\b"+nm[0][0]+"[a-z]*\\.?\\s?"+nm[nm.length-1]+"\\b","i");if(re.test(tx))u[id].rz++}})});
+ var rbs=Object.keys(u).map(function(k){return u[k]}).filter(function(x){return x.car>=2}).sort(function(a,b){return b.car-a.car}).slice(0,2);
+ var wrs=Object.keys(u).map(function(k){return u[k]}).filter(function(x){return x.tgt>=2}).sort(function(a,b){return b.tgt-a.tgt}).slice(0,3);
+ var keep={};rbs.concat(wrs).forEach(function(x){keep[norm(x.name)]=x});for(var k in u)if(u[k].rz>0)keep[norm(u[k].name)]=u[k];
+ for(var n in keep){var x=keep[n];x.share=Math.max(tc?x.car/tc:0,tt?x.tgt/tt:0)}
+ return keep;}
+function renderWatch(){
  var legIds={};LEGS.forEach(function(l){legIds[l.id]=1});
  var gm={};for(var id in S.games){var g=S.games[id];gm[kk(g.away.ab)+kk(g.home.ab)]=g}
- var list=[];
+ var list=[],hot={};
  ((S.kal&&S.kal.markets)||[]).forEach(function(m){
-  if(legIds[m.t])return;
-  var p=m.t.split("-");var evk=p[1].slice(7);var g=gm[evk];if(!g||g.state==="post")return;
-  var ask=m.ask;if(ask==null||ask<0.02||ask>0.30)return;
-  var code=p[2];var team=null;[g.away.ab,g.home.ab].forEach(function(a){if(code.indexOf(kk(a))===0||code.indexOf(a)===0)team=(g.away.ab===a?g.away:g.home)});
-  var rz=!!(g.state==="in"&&g.sit&&g.sit.rz&&team&&g.sit.poss===team.id);
-  var up=(m.d5!=null&&m.d5>=0.02)||(m.d15!=null&&m.d15>=0.03);
-  var first=/FIRSTTD/.test(p[0]);
-  if(first&&g.state==="in"&&(g.away.score+g.home.score)>0)return;
-  if(!(rz||up))return;
-  var score=(rz?10:0)+(up?4:0)+(g.state==="in"?1:0)+(m.d5||0)*20+(1/ask)/100;
-  list.push({m:m,g:g,rz:rz,up:up,first:first,ask:ask,score:score,title:m.title});
+  var p=m.t.split("-");if(p[0]!=="KXNFLTD"||!/: 1\+$/.test(m.title||"")||legIds[m.t])return;
+  var g=gm[p[1].slice(7)];if(!g||g.state!=="in")return;
+  var code=p[2],team=null;[g.away,g.home].forEach(function(t){if(code.indexOf(kk(t.ab))===0||code.indexOf(t.ab)===0)team=t});
+  var spot=wSpot(g,team);if(!spot)return;
+  hot[g.id]=1;
+  var px=(m.bid!=null&&m.ask!=null&&m.ask>0)?(m.bid+m.ask)/2:m.ask;if(px==null||px<0.15||px>0.60)return;
+  var sm=wSum(g.id);if(!sm)return;
+  var use=wUsage(sm,team);if(!use)return;
+  var who=norm(m.title.replace(/: 1\+$/,"")),u=use[who];
+  if(!u){var wl=who.split(" ");for(var k in use){var kl=k.split(" ");if(kl[kl.length-1]===wl[wl.length-1]&&kl[0][0]===wl[0][0])u=use[k]}}
+  if(!u)return;
+  var lag=(m.d5==null||m.d5<0.03);
+  list.push({m:m,g:g,team:team,spot:spot,px:px,u:u,lag:lag,score:(spot.yds!=null&&spot.yds<=10?2:0)+(spot.goal?1:0)+u.share*2+(u.rz?0.3:0)+(lag?0.2:0)});
  });
  list.sort(function(a,b){return b.score-a.score});
- var h=list.slice(0,14).map(function(x){
-  var m=x.m,series=m.t.split("-")[0].toLowerCase();
-  var url="https://kalshi.com/markets/"+series+"/x/"+m.ev.toLowerCase();
-  var lbl=x.first?"First TD of the game":(/: 1\+/.test(m.title)?"Anytime TD":"Multi-TD");
-  var tr=m.d5!=null&&Math.abs(m.d5)>=0.01?' <span class="'+(m.d5>0?"up":"dn")+'">'+(m.d5>0?"▲":"▼")+Math.round(Math.abs(m.d5)*100)+'¢/5m</span>':"";
-  return '<div class="w'+(x.rz?" rz":"")+'"><div><b>'+esc(m.title)+'</b>'+(x.rz?'<span class="tag">RED ZONE</span>':"")+(x.g.state==="in"?'<span class="tag live">LIVE</span>':"")+'<div class="sub">'+lbl+" · "+esc(x.g.away.ab)+" @ "+esc(x.g.home.ab)+(x.g.state==="in"?" "+x.g.away.score+"-"+x.g.home.score:"")+'</div><div class="sub">Yes '+Math.round(x.ask*100)+'¢'+tr+' · <a href="'+url+'" target="_blank" rel="noopener">view on Kalshi ↗</a></div></div><div><div class="mult">'+(1/x.ask).toFixed(x.ask<0.1?0:1)+'×</div><div class="sub" style="text-align:right">payout</div></div></div>'}).join("");
- $("watch").innerHTML=h||'<div class="sub">Nothing flagged yet. Cheap markets that are climbing, or whose team is in the red zone, will show up here once games are live.</div>';
+ var h=list.slice(0,3).map(function(x){
+  var m=x.m,url="https://kalshi.com/markets/kxnfltd/x/"+m.ev.toLowerCase(),u=x.u;
+  var use=[u.car?u.car+" car":"",u.tgt?u.tgt+" tgt":"",u.rec?u.rec+" rec":""].filter(Boolean).join(" · ")+" today"+(u.share?" ("+Math.round(u.share*100)+"% share)":"")+(u.rz?" · "+u.rz+" red-zone touch"+(u.rz>1?"es":""):"");
+  return '<div class="w rz"><div><b>'+esc(m.title.replace(/: 1\+$/,""))+'</b> <span class="sub">'+esc(x.team.ab)+'</span>'+(x.lag?'<span class="tag" style="background:var(--amb);color:#201400">price hasn\'t moved yet</span>':"")+
+   '<div class="sub">🏈 '+esc(x.team.ab)+' ball · '+esc(x.spot.dd)+' · '+esc(x.g.away.ab)+' @ '+esc(x.g.home.ab)+' '+x.g.away.score+'-'+x.g.home.score+'</div><div class="sub">'+esc(use)+'</div>'+
+   '<div class="sub">pays '+(1/(m.ask||x.px)).toFixed(1)+'× · <a href="'+url+'" target="_blank" rel="noopener">view on Kalshi ↗</a></div></div><div><div class="mult" style="color:var(--grn)">'+Math.round(x.px*100)+'%</div><div class="sub" style="text-align:right">Kalshi chance</div></div></div>'}).join("");
+ $("watch").innerHTML=h||'<div class="sub">Nothing hot right now: shows up when a team is near the goal line.'+(Object.keys(hot).length?" (A team is close, but none of its busy players are priced 15–60¢.)":"")+'</div>';
 }
 function render(){
  var cs=build();
  cs.sort(function(a,b){return a.pri-b.pri||(a.g&&b.g?(new Date(a.g.date)-new Date(b.g.date)):0)});
  renderHero(cs);
  var ch=cs.map(renderCard).join("");if(ch!==S.cardsHtml){S.cardsHtml=ch;$("cards").innerHTML=ch}
- renderWatch(cs);
+ renderWatch();
  var w="";
  if(S.err.espn)w+='<div class="warn">ESPN game feed hiccup ('+esc(S.err.espn)+'), retrying…</div>';
  if((S.kalTs&&Date.now()-S.kalTs>12*60000)||(!S.kalTs&&S.err.kal))w+='<div class="warn">Kalshi prices last updated '+(S.kalTs?Math.round((Date.now()-S.kalTs)/60000)+" min ago":"a while ago")+'. Game scores above are still live from ESPN. Prices refresh whenever they move (at least every 5 min); if this sticks around, tell Butch.</div>';
