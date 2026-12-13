@@ -10,12 +10,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Jeff's Parlay Tracker</title>
+<title>Kalshi Tracker</title>
 <style>
 :root{--bg:#0b0f17;--card:#141b29;--card2:#1b2436;--line:#25314a;--tx:#eef3fb;--mut:#8b9ab5;--grn:#22d36b;--red:#ff3b4e;--amb:#ffb020;--blu:#4da3ff}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.35}
 .wrap{max-width:1180px;margin:0 auto;padding:12px 12px 60px}
-h1{font-size:20px;margin:6px 0 10px;letter-spacing:.3px}
+h1{font-size:20px;margin:6px 0 10px;letter-spacing:.3px;overflow-wrap:anywhere;line-height:1.15;flex:1 1 200px;min-width:0}h1.long{font-size:15px}h1.vlong{font-size:12.5px}
+.addf{display:flex;gap:8px;margin:2px 0 8px}.addf input{margin:0;flex:1;min-width:0;font-size:16px;padding:10px}.recent{margin:0 0 8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.rchip{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--blu);text-decoration:none;font-weight:700;overflow-wrap:anywhere}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .btn{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600;cursor:pointer}
 .btn.on{background:#12351f;border-color:#1c6b3a;color:var(--grn)}
@@ -151,14 +152,17 @@ table.bx tr.me td{background:rgba(255,176,32,.13);color:#ffe3a6}table.bx tr.me t
 </style></head><body>
 <div id="toasts"></div>
 <div class="wrap">
- <div class="top"><h1>🏈 Jeff's Parlay Tracker</h1>
+ <div class="top"><h1 id="ttl">Tracker</h1>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bNotif">🔔 Turn on alerts</button><button class="btn" id="bPos">⚙️ My position</button></div></div>
+ <div class="sub" id="tksub"></div>
+ <form id="addf" class="addf"><input id="addi" placeholder="Paste a Kalshi link or ticker to track" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn on" type="submit">Open</button></form>
+ <div id="recent" class="recent"></div>
  <div id="warn"></div>
  <div id="hero" class="hero"><div class="sub">Loading live data…</div></div>
  <div id="cards" class="grid"></div>
- <h2>🏈 Near the goal line</h2>
- <div class="sub">Anytime-TD bets on players whose team has the ball inside the 10 (or goal-to-go), who are getting real carries or targets today, priced 15–60¢. Tagged when the price hasn't caught up yet. Not your 10 legs. Information only.</div>
- <div id="watch" class="watch" style="margin-top:8px"></div>
+ <div id="wsec"><h2>🏈 Near the goal line</h2>
+ <div class="sub">Anytime-TD bets on players whose team has the ball inside the 10 (or goal-to-go), who are getting real carries or targets today, priced 15–60¢. Tagged when the price hasn't caught up yet. Not your own legs. Information only.</div>
+ <div id="watch" class="watch" style="margin-top:8px"></div></div>
  <h2>📜 Alert log</h2><div id="log" class="log"><div>Nothing yet.</div></div>
  <div class="note">For entertainment and information only, not financial or betting advice. This page only reads public Kalshi and ESPN data. It never places trades and never asks for a Kalshi login. Prices are Kalshi "Yes" asks; payout multiple = $1 ÷ price (before fees).</div>
 </div>
@@ -175,27 +179,26 @@ table.bx tr.me td{background:rgba(255,176,32,.13);color:#ffe3a6}table.bx tr.me t
  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" value="x">Cancel</button><button class="btn on" id="iSave" value="ok">Save</button></div></form></dialog>
 <script>
 "use strict";
-var PARLAY="KXMVECROSSCATEGORY-S2026SUTSVBHWFX3YBQWY-7ZOAXSGFP";
+var DEFAULT_T="KXMVECROSSCATEGORY-S2026SUTSVBHWFX3YBQWY-7ZOAXSGFP";
 var NTFY="https://ntfy.sh/kgd-jeff-ec3fa90b2650/json?poll=1&since=15m";
+var REQ="https://ntfy.sh/kgd-jeff-ec3fa90b2650-req";
 var RAW="https://raw.githubusercontent.com/coxboys09-jpg/kalshi-gameday/";
 var ESPN="https://site.api.espn.com/apis/site/v2/sports/football/nfl/";
-var LEGS=[
- {id:"KXNFLTD-26DEC13ATLCLE-CLEKCONCEPCION1-1",name:"KC Concepcion Jr.",ev:"ATLCLE",tm:"CLE"},
- {id:"KXNFLTD-26DEC13BUFGB-BUFJCOOK4-1",name:"James Cook III",ev:"BUFGB",tm:"BUF"},
- {id:"KXNFLTD-26DEC13BUFGB-GBMGOLDEN0-1",name:"Matthew Golden",ev:"BUFGB",tm:"GB"},
- {id:"KXNFLTD-26DEC13CHIMIA-CHIRODUNZE15-1",name:"Rome Odunze",ev:"CHIMIA",tm:"CHI"},
- {id:"KXNFLTD-26DEC13KCCIN-KCJDOWNS2-1",name:"Josh Downs",ev:"KCCIN",tm:"KC"},
- {id:"KXNFLTD-26DEC13LARSF-SFMEVANS5-1",name:"Mike Evans",ev:"LARSF",tm:"SF"},
- {id:"KXNFLTD-26DEC13NOCAR-CARCHUBBARD30-1",name:"Chuba Hubbard",ev:"NOCAR",tm:"CAR"},
- {id:"KXNFLTD-26DEC13NYGSEA-SEAABARNER88-1",name:"AJ Barner",ev:"NYGSEA",tm:"SEA"},
- {id:"KXNFLTD-26DEC13TBBAL-TBBIRVING7-1",name:"Bucky Irving",ev:"TBBAL",tm:"TB"},
- {id:"KXNFLTD-26DEC13TENDET-DETSLAPORTA87-1",name:"Sam LaPorta",ev:"TENDET",tm:"DET"}];
+function parseTicker(s){s=(s||"").trim();if(!s)return "";
+ if(/^https?:\/\//i.test(s)||/kalshi\.com/i.test(s)){try{var u=new URL(/^https?:/i.test(s)?s:"https://"+s);var seg=u.pathname.split("/").filter(Boolean);s=seg[seg.length-1]||""}catch(e){return ""}}
+ s=s.split(/[?#\s]/)[0].toUpperCase();return /^[A-Z0-9][A-Z0-9._-]{5,119}$/.test(s)?s:""}
+var TK=parseTicker((new URLSearchParams(location.search)).get("t")||(new URLSearchParams(location.search)).get("ticker"))||DEFAULT_T;
+var LEGS=[],KIND="parlay";
 var K2E={WAS:"WSH",JAC:"JAX"}, E2K={WSH:"WAS",JAX:"JAC"};
 var ek=function(c){return K2E[c]||c}, kk=function(c){return E2K[c]||c};
 var $=function(i){return document.getElementById(i)};
-var S={games:{},sums:{},kal:null,kalAt:0,kalTs:0,kalSrc:"",espnAt:0,lastPtr:"",cycle:0,prev:null,firstDone:false,log:[],err:{}};
-var pos=(function(){try{return JSON.parse(localStorage.getItem("kgd.pos")||"null")}catch(e){return null}})();
-(function(){var q=new URLSearchParams(location.search);if(q.get("c")){pos={c:parseFloat(q.get("c")),cost:parseFloat(q.get("cost")||"0")};localStorage.setItem("kgd.pos",JSON.stringify(pos));history.replaceState(null,"",location.pathname)}})();
+var S={tk:null,tkErr:null,setup:false,legSig:"",lastReq:0,games:{},sums:{},kal:null,kalAt:0,kalTs:0,kalSrc:"",espnAt:0,lastPtr:"",cycle:0,prev:null,firstDone:false,log:[],err:{}};
+var PK=TK===DEFAULT_T?"kgd.pos":"kgd.pos."+TK;
+var pos=(function(){try{return JSON.parse(localStorage.getItem(PK)||"null")}catch(e){return null}})();
+function savePos(){try{localStorage.setItem(PK,JSON.stringify(pos))}catch(e){}}
+(function(){var q=new URLSearchParams(location.search),c=parseFloat(q.get("c")),k=parseFloat(q.get("cost")||"0"),sig=(q.get("c")||"")+"|"+(q.get("cost")||"");
+ if(!(c>0||k>0)||(pos&&pos.u===sig))return;
+ pos={c:c>0?c:0,cost:k>0?k:0,u:sig,derived:!(c>0)};savePos()})();
 function kago(ms){var m=Math.floor(ms/60000);return m<1?"just now":m+" min ago"}
 function fmt$(n){return (n<0?"-":"")+"$"+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function pct(p){return p==null?"–":(p>=0.1?(p*100).toFixed(0):(p*100).toFixed(1))+"%"}
@@ -219,11 +222,12 @@ function loadEspn(){
   S.games=g;S.espnAt=Date.now();S.err.espn=null;
  }).catch(function(e){S.err.espn=String(e)});
 }
+function legTeam(l,g){var code=(l.t||"").split("-")[2]||"",best="";[g.away,g.home].forEach(function(t){var a=kk(t.ab);if((code.indexOf(a)===0||code.indexOf(t.ab)===0)&&a.length>best.length)best=a});l.tm=best}
 function gameFor(leg){
- var a=ek(leg.tm);
+ if(!leg.ev)return null;
  for(var id in S.games){var g=S.games[id];
   var k1=kk(g.away.ab)+kk(g.home.ab);
-  if(k1===leg.ev||g.away.ab+g.home.ab===leg.ev) return g}
+  if(k1===leg.ev||g.away.ab+g.home.ab===leg.ev){if(!leg.tm)legTeam(leg,g);return g}}
  return null;
 }
 function loadSums(){
@@ -234,7 +238,7 @@ function loadSums(){
 }
 function playerStats(leg,g){
  var out={found:false,chips:[],tds:0,playTD:false};
- if(!g)return out;var sm=S.sums[g.id];if(!sm)return out;
+ if(!g||leg.kind!=="td")return out;var sm=S.sums[g.id];if(!sm)return out;
  var n=norm(leg.name),last=n.split(" ").slice(-1)[0],tab=ek(leg.tm);
  var teams=(sm.boxscore&&sm.boxscore.players)||[];
  teams.forEach(function(t){
@@ -262,17 +266,40 @@ function playerStats(leg,g){
  return out;
 }
 /* ---------- Kalshi (public data via GitHub snapshot written by Jeff's box) ---------- */
+function setLegs(tk){
+ KIND=tk.kind||"parlay";
+ var sig=tk.legs.map(function(l){return l.t+"|"+l.side}).join(",");if(sig===S.legSig)return;S.legSig=sig;
+ LEGS.length=0;
+ tk.legs.forEach(function(m){var series=m.t.split("-")[0],nfl=/^KXNFL/.test(series),td=/^KXNFL(FIRST)?TD$/.test(series),first=/FIRSTTD/.test(series);
+  var need=1,mm=/: (\d+)\+$/.exec(m.title||"");if(mm)need=+mm[1];
+  var sfx=(m.side==="no"?" · NO":"")+(first?" · first TD":need>1?" · "+need+"+ TDs":"");
+  LEGS.push({id:m.t,t:m.t,name:td?(m.title||"").replace(/: \d+\+$/,""):(m.title||m.t),sfx:sfx,side:m.side||"yes",kind:td?"td":"mkt",need:need,first:first,
+   ev:nfl?((m.ev.split("-")[1]||"").slice(7)):"",nfl:nfl,etitle:m.etitle||"",tm:""})});
+ S.cardsHtml=null;
+}
+function reqTicker(t,force){if(t===DEFAULT_T&&!force)return Promise.resolve();var k="kgd.req."+t,last=+(localStorage.getItem(k)||0);
+ if(!force&&Date.now()-last<6*3600e3)return Promise.resolve();try{localStorage.setItem(k,Date.now())}catch(e){}
+ return fetch(REQ,{method:"POST",body:t,keepalive:true}).catch(function(){})}
 function loadKalshi(){
+ function bundle(base,bust){return Promise.all([
+  jget(base+"kalshi.json"+bust,10000).then(function(r){return r.json()}),
+  jget(base+"t/"+encodeURIComponent(TK)+".json"+bust,10000).then(function(r){return r.json()}).catch(function(){return null})])}
  var p=jget(NTFY,8000).then(function(r){return r.text()}).then(function(t){
   var last=null;t.split("\n").forEach(function(l){if(!l.trim())return;try{var m=JSON.parse(l);if(m.event==="message")last=JSON.parse(m.message)}catch(e){}});
   if(!last)throw new Error("no pointer");
-  if(last.sha===S.lastPtr&&S.kal)return null;
-  return jget(RAW+last.sha+"/kalshi.json",10000).then(function(r){return r.json()}).then(function(j){S.lastPtr=last.sha;S.kalSrc="live";return j});
+  if(last.sha===S.lastPtr&&S.kal&&S.tk)return null;
+  return bundle(RAW+last.sha+"/","").then(function(b){if(b[1])S.lastPtr=last.sha;S.kalSrc="live";return b});
  }).catch(function(){
-  return jget(RAW+"data/kalshi.json?t="+Math.floor(Date.now()/60000),10000).then(function(r){return r.json()}).then(function(j){S.kalSrc="backup";return j});
+  return bundle(RAW+"data/","?t="+Math.floor(Date.now()/60000)).then(function(b){S.kalSrc="backup";return b});
  });
- return p.then(function(j){if(j){S.kal=j;S.kalTs=j.ts;S.kalAt=Date.now();S.err.kal=null;
-   S.mk={};(j.markets||[]).forEach(function(m){S.mk[m.t]=m});}}).catch(function(e){S.err.kal=String(e)});
+ return p.then(function(b){if(!b)return;var j=b[0],tk=b[1];S.kal=j;S.kalAt=Date.now();S.err.kal=null;
+   S.mk={};(j.markets||[]).forEach(function(m){S.mk[m.t]=m});
+   S.tk=null;S.tkErr=null;S.setup=false;
+   if(!tk){S.setup=true;if(Date.now()-S.lastReq>60000){S.lastReq=Date.now();reqTicker(TK,true)}S.kalTs=j.ts}
+   else if(tk.ok===false){S.tkErr=tk.error||"This ticker can't be tracked.";S.kalTs=tk.ts||j.ts}
+   else{S.tk=tk;S.kalTs=tk.ts||j.ts;S.kal.parlay=tk.parlay;(tk.legs||[]).forEach(function(m){S.mk[m.t]=m});setLegs(tk);
+    if(pos&&!pos.c&&pos.cost){var m1=tk.parlay||(tk.legs&&tk.legs.length===1?tk.legs[0]:null),px=m1?(m1.last||mid(m1)):null;if(px>0){pos.c=+(pos.cost/px).toFixed(2);savePos()}}}
+ }).catch(function(e){S.err.kal=String(e)});
 }
 function mid(m){if(!m)return null;if(m.bid!=null&&m.ask!=null&&m.ask>0)return (m.bid+m.ask)/2;return m.last}
 
@@ -280,14 +307,16 @@ function mid(m){if(!m)return null;if(m.bid!=null&&m.ask!=null&&m.ask>0)return (m
 function build(){
  var cards=LEGS.map(function(l){
   var g=gameFor(l),m=S.mk&&S.mk[l.id],ps=playerStats(l,g);
-  var kres=m&&m.result,scored=false,missed=false;
-  if(kres==="yes"||ps.tds>0||ps.playTD)scored=true;
-  if(!scored&&(kres==="no"||(g&&g.state==="post"&&S.sums[g.id])))missed=true;
+  var kres=m&&m.result,scored=false,missed=false,side=l.side||"yes";
+  if(kres===side)scored=true;else if(kres==="yes"||kres==="no")missed=true;
+  else if(l.kind==="td"&&!l.first){var inf=(ps.tds>=l.need||(l.need===1&&ps.playTD)),fin=!!(g&&g.state==="post"&&S.sums[g.id]);
+   if(side==="yes"){if(inf)scored=true;else if(fin)missed=true}else{if(inf)missed=true;else if(fin)scored=true}}
+  
   var mine=null,rz=false;
-  if(g){var t=(g.home.ab===ek(l.tm))?g.home:g.away;mine=t;
-   rz=!!(g.state==="in"&&g.sit&&g.sit.rz&&g.sit.poss===t.id)}
+  if(g&&l.tm){var t=(g.home.ab===ek(l.tm))?g.home:g.away;mine=t;
+   rz=!!(l.kind==="td"&&g.state==="in"&&g.sit&&g.sit.rz&&g.sit.poss===t.id)}
   var live=!!(g&&g.state==="in");
-  var prob=scored?1:missed?0:mid(m);
+  var md=mid(m),prob=scored?1:missed?0:(side==="yes"?md:(md==null?null:1-md));
   var pri=rz&&!scored?0:live&&!scored&&!missed?1:(!scored&&!missed)?2:scored?3:4;
   return {l:l,g:g,m:m,ps:ps,scored:scored,missed:missed,rz:rz&&!scored,live:live,prob:prob,pri:pri,mine:mine};
  });
@@ -301,9 +330,9 @@ function oddsLine(c){
 }
 function renderCard(c){
  var g=c.g,h="",cls="card"+(c.scored?" scored":c.missed?" missed":"")+(c.rz?" rz":c.live?" live":"");
- h+='<div class="'+cls+'" data-leg="'+esc(c.l.id)+'" role="button">';
+ h+='<div class="'+cls+'"'+(g?' data-leg="'+esc(c.l.id)+'" role="button"':"")+'>';
  if(c.rz)h+='<div class="rzbanner">🚨 RED ZONE — '+esc(c.l.tm)+' HAS THE BALL INSIDE THE 20 🚨</div>';
- h+='<div class="ch"><div><div class="name">'+esc(c.l.name)+'</div><div class="pos">'+esc(c.l.tm)+(g?" · "+esc(g.away.ab)+" @ "+esc(g.home.ab):"")+'</div></div><div style="text-align:right">'+oddsLine(c)+'</div></div>';
+ h+='<div class="ch"><div><div class="name">'+esc(c.l.name)+esc(c.l.sfx||"")+'</div><div class="pos">'+esc(c.l.kind==="td"?c.l.tm:(c.l.etitle||""))+(g&&c.l.kind==="td"?" · "+esc(g.away.ab)+" @ "+esc(g.home.ab):"")+'</div></div><div style="text-align:right">'+oddsLine(c)+'</div></div>';
  if(g){
   var a=g.away,hm=g.home,mineAb=ek(c.l.tm);
   h+='<div class="score"><span class="t'+(a.ab===mineAb?" mine":"")+'"><img src="'+esc(a.logo)+'" alt="">'+esc(a.ab)+' '+(g.state==="pre"?"":a.score)+'</span><span class="sub">@</span><span class="t'+(hm.ab===mineAb?" mine":"")+'"><img src="'+esc(hm.logo)+'" alt="">'+esc(hm.ab)+' '+(g.state==="pre"?"":hm.score)+'</span></div>';
@@ -315,29 +344,52 @@ function renderCard(c){
    if(g.sit){var pt=(g.sit.poss===a.id)?a.ab:(g.sit.poss===hm.id)?hm.ab:null;
     if(pt)h+='<div class="poss">🏈 '+esc(pt)+' ball'+(pt===mineAb?" (his team)":"")+(g.sit.dd?" · "+esc(g.sit.dd):"")+(g.sit.rz&&pt!==mineAb?' <span class="tag">RZ vs his team</span>':"")+'</div>'}
   }
- } else h+='<div class="sub" style="margin:8px 0">Game not found on ESPN scoreboard yet.</div>';
+ } else h+='<div class="sub" style="margin:8px 0">'+(c.l.nfl?"Game not found on ESPN scoreboard yet.":"Live scores and game sheets are NFL-only for now. Prices are live.")+'</div>';
  var chips="";
  if(c.ps.tds>0)chips+='<span class="chip td">🏈 '+c.ps.tds+' TD</span>';
  c.ps.chips.forEach(function(x){chips+='<span class="chip">'+esc(x.t)+'</span>'});
- if(!chips&&g&&g.state!=="pre")chips='<span class="chip">No stats yet</span>';
+ if(!chips&&g&&g.state!=="pre"&&c.l.kind==="td")chips='<span class="chip">No stats yet</span>';
  if(chips)h+='<div class="chips">'+chips+'</div>';
  if(c.m&&!c.scored&&!c.missed){h+='<div class="bar"><i style="width:'+Math.min(100,(c.prob||0)*100)+'%"></i></div><div class="sub">Yes '+(c.m.bid!=null?Math.round(c.m.bid*100):"–")+"¢ / "+(c.m.ask!=null?Math.round(c.m.ask*100):"–")+"¢"+(c.m.d5!=null&&Math.abs(c.m.d5)>=0.01?' · <span class="'+(c.m.d5>0?"up":"dn")+'">'+(c.m.d5>0?"▲":"▼")+Math.round(Math.abs(c.m.d5)*100)+'¢ in 5 min</span>':"")+"</div>"}
  if(g&&g.state==="in"&&g.sit&&g.sit.last)h+='<div class="last">Last play: '+esc(g.sit.last)+'</div>';
  if(g)h+='<div class="tap">'+(g.state==="pre"?"Tap for game preview ›":"Tap for live game ›")+'</div>';
  return h+"</div>";
 }
+function footLine(){return '<div class="sub" style="margin-top:8px">Updated '+ct(Date.now())+' · ESPN '+(S.espnAt?Math.round((Date.now()-S.espnAt)/1000)+"s":"–")+(S.espnSrc==="direct"?" (direct)":"")+' ago · prices updated '+(S.kalTs?kago(Date.now()-S.kalTs):"–")+(S.kalSrc==="backup"?" (backup feed)":"")+'</div>'}
+function renderHeroSimple(cs){
+ var one=cs.length===1?cs[0]:null,m=one&&one.m,settled=cs.filter(function(c){return c.scored||c.missed}).length;
+ var h='<div class="row"><div><div class="sub">'+(one?"KALSHI CHANCE":"MARKETS")+'</div><div class="big">'+(one?(one.scored?"100%":one.missed?"0%":pct(one.prob)):cs.length)+'</div></div><div>';
+ h+=one?(one.scored?'<span class="badge b-win">✅ YES — HIT</span>':one.missed?'<span class="badge b-bust">❌ NO — MISSED</span>':'<span class="badge b-alive">'+(one.live?"LIVE":"ALIVE")+'</span>'):'<span class="badge b-alive">'+settled+' of '+cs.length+' settled</span>';
+ h+='</div></div>';
+ var bid=m&&m.bid,ask=m&&m.ask;h+='<div class="row" style="margin-top:10px">';
+ if(m)h+='<div class="stat"><div class="l">Price (Yes)</div><div class="v">'+(bid!=null?Math.round(bid*100):"–")+"¢ / "+(ask!=null?Math.round(ask*100):"–")+'¢</div></div>';
+ if(one&&pos&&pos.c){var now=bid!=null?bid*pos.c:null,dead=one.missed;
+  h+='<div class="stat"><div class="l">Worth if sold now</div><div class="v">'+(dead?"$0.00":now!=null?fmt$(now):"–")+'</div></div><div class="stat"><div class="l">Max payout</div><div class="v">'+fmt$(pos.c)+'</div></div>';
+  if(pos.cost)h+='<div class="stat"><div class="l">In: '+fmt$(pos.cost)+'</div><div class="v '+(now!=null&&now>=pos.cost?"up":"dn")+'">'+(dead?fmt$(-pos.cost):now!=null?((now-pos.cost>=0?"+":"")+fmt$(now-pos.cost)):"–")+'</div></div>'}
+ else if(one)h+='<div class="stat"><div class="l">Your position</div><div class="v"><a href="#" id="setpos" style="color:var(--blu)">set it →</a></div></div>';
+ h+='</div>'+footLine();
+ var el=$("hero");el.className="hero"+(one&&one.scored?" won":one&&one.missed?" busted":"");el.innerHTML=h;
+ var sp=$("setpos");if(sp)sp.onclick=function(e){e.preventDefault();openPos()};
+}
+function renderEmpty(){
+ var el=$("hero"),h;
+ if(S.tkErr){el.className="hero busted";h='<div class="badge b-bust">Can\'t track this one</div><div style="margin:8px 0">'+esc(S.tkErr)+'</div><div class="sub">Paste a Kalshi sports link or ticker in the box above to open a different tracker.</div>'}
+ else if(S.setup){el.className="hero";h='<div class="badge b-alive">Setting up this tracker…</div><div style="margin:8px 0">The relay picks up new tickers within about a minute. This page keeps checking and fills in on its own.</div><div class="sub">'+esc(TK)+'</div>'}
+ else{el.className="hero";h='<div class="sub">Loading live data…</div>'}
+ el.innerHTML=h;$("cards").innerHTML="";S.cardsHtml=null;$("watch").innerHTML="";
+}
 function renderHero(cs){
- var hit=cs.filter(function(c){return c.scored}).length,miss=cs.filter(function(c){return c.missed}).length,alive=10-hit-miss;
- var busted=miss>0,won=hit===10,pm=S.kal&&S.kal.parlay;
+ var hit=cs.filter(function(c){return c.scored}).length,miss=cs.filter(function(c){return c.missed}).length,alive=cs.length-hit-miss;
+ var busted=miss>0,won=hit===cs.length,pm=S.kal&&S.kal.parlay;
  var cls="hero"+(busted?" busted":won?" won":"");
  var prod=1;cs.forEach(function(c){prod*=(c.prob==null?0:c.prob)});
- var h='<div class="row"><div><div class="sub">LEGS HIT</div><div class="big">'+hit+'<span style="font-size:24px;color:var(--mut)"> / 10</span></div></div>';
- h+='<div>'+(won?'<span class="badge b-win">🎉 ALL 10 HIT — PARLAY WINS</span>':busted?'<span class="badge b-bust">💥 PARLAY BUSTED ('+miss+' missed)</span>':'<span class="badge b-alive">STILL ALIVE · '+alive+' to go</span>')+'</div></div>';
+ var h='<div class="row"><div><div class="sub">LEGS HIT</div><div class="big">'+hit+'<span style="font-size:24px;color:var(--mut)"> / '+cs.length+'</span></div></div>';
+ h+='<div>'+(won?'<span class="badge b-win">🎉 ALL '+cs.length+' HIT — PARLAY WINS</span>':busted?'<span class="badge b-bust">💥 PARLAY BUSTED ('+miss+' missed)</span>':'<span class="badge b-alive">STILL ALIVE · '+alive+' to go</span>')+'</div></div>';
  h+='<div class="pips">'+cs.map(function(c){return '<div class="pip '+(c.scored?"s":c.missed?"m":c.rz?"rz":c.live?"l":"")+'" title="'+esc(c.l.name)+'">'+(c.scored?"✓":c.missed?"✕":c.l.name.split(" ")[0][0])+'</div>'}).join("")+'</div>';
  h+='<div class="row" style="margin-top:10px">';
  var bid=pm&&pm.bid,ask=pm&&pm.ask,pmid=pm?(pm.bid!=null&&pm.ask!=null?(pm.bid+pm.ask)/2:pm.last):null;
  if(pm)h+='<div class="stat"><div class="l">Parlay price (Yes)</div><div class="v">'+(bid!=null?(bid*100).toFixed(2):"–")+"¢ / "+(ask!=null?(ask*100).toFixed(2):"–")+'¢</div></div>';
- h+='<div class="stat"><div class="l">Crowd chance all 10</div><div class="v">'+(pmid!=null?pct(pmid):"–")+'</div></div>';
+ h+='<div class="stat"><div class="l">Crowd chance all '+cs.length+'</div><div class="v">'+(pmid!=null?pct(pmid):"–")+'</div></div>';
  h+='<div class="stat"><div class="l">Legs-math chance</div><div class="v">'+(busted?"0%":pct(prod))+'</div></div>';
  if(pos&&pos.c){var mx=pos.c;var now=bid!=null?bid*pos.c:null;
   h+='<div class="stat"><div class="l">Worth if sold now</div><div class="v">'+(busted?"$0.00":now!=null?fmt$(now):"–")+'</div></div>';
@@ -406,9 +458,12 @@ function renderWatch(){
  $("watch").innerHTML=h||'<div class="sub">Nothing hot right now: shows up when a team is near the goal line.'+(Object.keys(hot).length?" (A team is close, but none of its busy players are priced 15–60¢.)":"")+'</div>';
 }
 function render(){
+ if(!LEGS.length){renderEmpty();$("wsec").style.display="none";var w0="";if(S.err.kal)w0='<div class="warn">Can\'t reach the price feed right now ('+esc(S.err.kal)+'), retrying…</div>';$("warn").innerHTML=w0;return}
  var cs=build();
  cs.sort(function(a,b){return a.pri-b.pri||(a.g&&b.g?(new Date(a.g.date)-new Date(b.g.date)):0)});
- renderHero(cs);
+ if(KIND==="parlay")renderHero(cs);else renderHeroSimple(cs);
+ $("wsec").style.display=LEGS.some(function(l){return l.nfl})?"":"none";
+ if(S.tk)$("tksub").textContent=(KIND==="parlay"?LEGS.length+"-leg parlay":(S.tk.title||""));
  var ch=cs.map(renderCard).join("");if(ch!==S.cardsHtml){S.cardsHtml=ch;$("cards").innerHTML=ch}
  renderWatch();
  var w="";
@@ -436,16 +491,16 @@ function detect(cs){
  if(S.prev&&S.firstDone){
   cs.forEach(function(c){var p=S.prev[c.l.id],n=cur[c.l.id];if(!p)return;
    if(!p.rz&&n.rz)notify("rz","🚨 RED ZONE: "+c.l.name+"'s team ("+c.l.tm+")",c.g?c.g.sit.dd+" · "+(c.g.sit.pt||""):"");
-   if(!p.sc&&n.sc)notify("td","✅ "+c.l.name+" SCORED!",cs.filter(function(x){return x.scored}).length+" of 10 legs hit");
+   if(!p.sc&&n.sc)notify("td","✅ "+c.l.name+" SCORED!",cs.filter(function(x){return x.scored}).length+" of "+cs.length+" legs hit");
    if(!p.ms&&n.ms)notify("bust","❌ "+c.l.name+" missed — parlay busted","Game over without a TD from him");
   });
   var all=cs.every(function(c){return c.scored});var pall=Object.keys(S.prev).every(function(k){return S.prev[k].sc});
-  if(all&&!pall)notify("win","🎉🎉 ALL 10 HIT — YOU WIN THE PARLAY 🎉🎉","");
+  if(all&&!pall)notify("win","🎉🎉 ALL "+cs.length+" HIT — YOU WIN THE PARLAY 🎉🎉","");
  }
  S.prev=cur;
  if(S.kal||Object.keys(S.games).length)S.firstDone=true;
  var hit=cs.filter(function(c){return c.scored}).length,rz=cs.some(function(c){return c.rz});
- document.title=(rz?"🚨 RED ZONE · ":"")+hit+"/10 · Parlay Tracker";
+ document.title=(rz?"🚨 RED ZONE · ":"")+hit+"/"+cs.length+" · "+TK.slice(0,22)+" Tracker";
 }
 $("bNotif").onclick=function(){
  tone([[600,.08],[800,.08]]);
@@ -457,9 +512,27 @@ $("bNotif").onclick=function(){
 };
 function openPos(){$("iC").value=pos&&pos.c||"";$("iCost").value=pos&&pos.cost||"";$("dlg").showModal()}
 $("bPos").onclick=openPos;
-$("iSave").onclick=function(){var c=parseFloat($("iC").value),k=parseFloat($("iCost").value||"0");if(c>0){pos={c:c,cost:k||0};localStorage.setItem("kgd.pos",JSON.stringify(pos));render()}};
+$("iSave").onclick=function(){var c=parseFloat($("iC").value),k=parseFloat($("iCost").value||"0");if(c>0){pos={c:c,cost:k||0,u:pos&&pos.u};savePos();render()}};
 if("Notification" in window&&Notification.permission==="granted"){$("bNotif").textContent="🔔 Alerts on (tap to test)";$("bNotif").classList.add("on")}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+/* ---------- Tracker header, add-a-ticker box, recents ---------- */
+(function(){
+ var name=TK+" Tracker",h=$("ttl");h.textContent=name;h.className=TK.length>56?"vlong":TK.length>30?"long":"";document.title=name;
+ var am=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(am)am.setAttribute("content",TK.length>14?TK.slice(0,14):TK);
+ try{var base=location.href.replace(/[?#].*$/,"").replace(/[^\/]*$/,"");
+  var man={name:name,short_name:TK.slice(0,12),start_url:location.href.split("#")[0],scope:base,display:"standalone",background_color:"#0b0f17",theme_color:"#0b0f17",
+   icons:[{src:base+"icon-192.png",sizes:"192x192",type:"image/png"},{src:base+"icon-512.png",sizes:"512x512",type:"image/png"},{src:base+"apple-touch-icon.png",sizes:"180x180",type:"image/png"}]};
+  document.querySelector('link[rel="manifest"]').href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}))}catch(e){}
+ function recent(){try{return JSON.parse(localStorage.getItem("kgd.recent")||"[]")}catch(e){return[]}}
+ var r=recent().filter(function(x){return x!==TK});r.unshift(TK);if(r.indexOf(DEFAULT_T)<0)r.push(DEFAULT_T);try{localStorage.setItem("kgd.recent",JSON.stringify(r.slice(0,8)))}catch(e){}
+ var others=r.filter(function(x){return x!==TK}).slice(0,6);
+ $("recent").innerHTML=others.length?'<span class="sub">Other trackers:</span>'+others.map(function(t){return '<a class="rchip" href="?t='+encodeURIComponent(t)+'">'+esc(t.length>28?t.slice(0,26)+"…":t)+'</a>'}).join(""):"";
+ var go=false;$("addf").onsubmit=function(e){e.preventDefault();var t=parseTicker($("addi").value);
+  if(!t){$("addi").value="";$("addi").placeholder="That doesn't look like a Kalshi ticker or link. Try again";return}
+  if(go)return;go=true;var nav=function(){location.href="?t="+encodeURIComponent(t)};
+  Promise.race([reqTicker(t,true),new Promise(function(r){setTimeout(r,2500)})]).then(nav)};
+ if(TK!==DEFAULT_T)reqTicker(TK);
+})();
 /* ---------- Loop ---------- */
 var busy=false;
 function tick(){
@@ -472,7 +545,8 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)tick
 <script>
 /* ---------- Game detail sheet (tap a card) ---------- */
 var GD={open:false,gid:null,legId:null,data:null,at:0,err:null,timer:null,busy:false,more:false,pushed:false,ctrl:null,pd:null,ageT:null};
-function gdLegsIn(gid){return LEGS.filter(function(l){var g=gameFor(l);return g&&g.id===gid})}
+function gdLegsIn(gid){return LEGS.filter(function(l){var g=gameFor(l);return l.kind==="td"&&g&&g.id===gid})}
+function gdAllLegsIn(gid){return LEGS.filter(function(l){var g=gameFor(l);return g&&g.id===gid})}
 function gdRe(l){var p=norm(l.name).split(" "),f=p[0],la=p[p.length-1].replace(/[^a-z0-9]/g,"");
  return new RegExp("\\b"+f[0]+"[a-z]*\\.?\\s?"+la+"\\b","gi")}
 function gdHL(text,gid){var t=esc(text);gdLegsIn(gid).forEach(function(l){t=t.replace(gdRe(l),function(m){return "<mark>"+m+"</mark>"})});return t}
@@ -569,7 +643,7 @@ function gdBox(sm,gid){
 }
 function gdBuild(){
  var gid=GD.gid,sm=GD.data,g=S.games[gid],cs=build();
- var mine=gdLegsIn(gid);mine.sort(function(a,b){return (b.id===GD.legId)-(a.id===GD.legId)});
+ var mine=gdAllLegsIn(gid);mine.sort(function(a,b){return (b.id===GD.legId)-(a.id===GD.legId)});
  var h="";
  if(GD.err&&GD.at&&Date.now()-GD.at>25000)h+='<div class="gdstale">⚠️ Can\'t refresh right now ('+esc(GD.err)+'). Showing the last data from '+Math.round((Date.now()-GD.at)/1000)+'s ago. Still retrying.</div>';
  else if(GD.err&&!sm)h+='<div class="gdstale">⚠️ Couldn\'t load this game yet ('+esc(GD.err)+'). Retrying…</div>';
@@ -608,9 +682,9 @@ function gdBuild(){
  /* my legs */
  h+='<div class="gdsec mylegs"><h3>Your leg'+(mine.length>1?"s":"")+' in this game</h3>';
  mine.forEach(function(l){var cc=cs.filter(function(x){return x.l.id===l.id})[0];
-  h+='<div class="myleg"><div class="nm">'+esc(l.name)+' <span class="pos">'+esc(l.tm)+'</span></div><div style="margin-top:4px">'+(cc?oddsLine(cc):"")+'</div>';
-  var ms=sm?gdMine(l,sm):[];
-  if(pre)h+='<div class="sub" style="margin-top:6px">Anytime-TD leg. Stats show up once the game starts.</div>';
+  h+='<div class="myleg"><div class="nm">'+esc(l.name)+esc(l.sfx||"")+' <span class="pos">'+esc(l.kind==="td"?l.tm:"")+'</span></div><div style="margin-top:4px">'+(cc?oddsLine(cc):"")+'</div>';
+  var ms=(sm&&l.kind==="td")?gdMine(l,sm):[];
+  if(l.kind!=="td"){}else if(pre)h+='<div class="sub" style="margin-top:6px">Anytime-TD leg. Stats show up once the game starts.</div>';
   else if(!ms.length)h+='<div class="sub" style="margin-top:6px">No stats yet.</div>';
   else{var order=["receiving","rushing","passing","kickReturns","puntReturns","defensive","interceptions"];ms.sort(function(a,b){return order.indexOf(a.cat)-order.indexOf(b.cat)}).forEach(function(m){if(/fumbles|kicking|punting/.test(m.cat))return;h+=gdTiles(m)})}
   h+='</div>'});
