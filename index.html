@@ -176,7 +176,7 @@ table.bx tr.me td{background:rgba(255,176,32,.13);color:#ffe3a6}table.bx tr.me t
 <script>
 "use strict";
 var PARLAY="KXMVECROSSCATEGORY-S2026SUTSVBHWFX3YBQWY-7ZOAXSGFP";
-var NTFY="https://ntfy.sh/kgd-jeff-ec3fa90b2650/json?poll=1&since=5m";
+var NTFY="https://ntfy.sh/kgd-jeff-ec3fa90b2650/json?poll=1json?poll=1&since=5msince=15m";
 var RAW="https://raw.githubusercontent.com/coxboys09-jpg/kalshi-gameday/";
 var ESPN="https://site.api.espn.com/apis/site/v2/sports/football/nfl/";
 var LEGS=[
@@ -196,6 +196,7 @@ var $=function(i){return document.getElementById(i)};
 var S={games:{},sums:{},kal:null,kalAt:0,kalTs:0,kalSrc:"",espnAt:0,lastPtr:"",cycle:0,prev:null,firstDone:false,log:[],err:{}};
 var pos=(function(){try{return JSON.parse(localStorage.getItem("kgd.pos")||"null")}catch(e){return null}})();
 (function(){var q=new URLSearchParams(location.search);if(q.get("c")){pos={c:parseFloat(q.get("c")),cost:parseFloat(q.get("cost")||"0")};localStorage.setItem("kgd.pos",JSON.stringify(pos));history.replaceState(null,"",location.pathname)}})();
+function kago(ms){var m=Math.floor(ms/60000);return m<1?"just now":m+" min ago"}
 function fmt$(n){return (n<0?"-":"")+"$"+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function pct(p){return p==null?"–":(p>=0.1?(p*100).toFixed(0):(p*100).toFixed(1))+"%"}
 function ct(ms){return new Date(ms).toLocaleTimeString("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit",second:"2-digit"})+" CT"}
@@ -343,7 +344,7 @@ function renderHero(cs){
   h+='<div class="stat"><div class="l">Max payout</div><div class="v">'+fmt$(mx)+'</div></div>';
   if(pos.cost)h+='<div class="stat"><div class="l">In: '+fmt$(pos.cost)+'</div><div class="v '+(now!=null&&now>=pos.cost?"up":"dn")+'">'+(busted?fmt$(-pos.cost):now!=null?((now-pos.cost>=0?"+":"")+fmt$(now-pos.cost)):"–")+'</div></div>'}
  else h+='<div class="stat"><div class="l">Your position</div><div class="v"><a href="#" id="setpos" style="color:var(--blu)">set it →</a></div></div>';
- h+='</div><div class="sub" style="margin-top:8px">Updated '+ct(Date.now())+' · ESPN '+(S.espnAt?Math.round((Date.now()-S.espnAt)/1000)+"s":"–")+(S.espnSrc==="direct"?" (direct)":"")+' ago · Kalshi '+(S.kalTs?Math.round((Date.now()-S.kalTs)/1000)+"s":"–")+' old'+(S.kalSrc==="backup"?" (backup feed, up to 5 min late)":"")+'</div>';
+ h+='</div><div class="sub" style="margin-top:8px">Updated '+ct(Date.now())+' · ESPN '+(S.espnAt?Math.round((Date.now()-S.espnAt)/1000)+"s":"–")+(S.espnSrc==="direct"?" (direct)":"")+' ago · prices updated '+(S.kalTs?kago(Date.now()-S.kalTs):"–")+(S.kalSrc==="backup"?" (backup feed)":"")+'</div>';
  var el=$("hero");el.className=cls;el.innerHTML=h;
  var sp=$("setpos");if(sp)sp.onclick=function(e){e.preventDefault();openPos()};
 }
@@ -381,7 +382,7 @@ function render(){
  renderWatch(cs);
  var w="";
  if(S.err.espn)w+='<div class="warn">ESPN game feed hiccup ('+esc(S.err.espn)+'), retrying…</div>';
- if(S.err.kal||(S.kalTs&&Date.now()-S.kalTs>120000))w+='<div class="warn">Kalshi prices are stale'+(S.kalTs?" ("+Math.round((Date.now()-S.kalTs)/60000)+" min old)":"")+'. Game data above is still live from ESPN. Prices come from a feed Butch runs; if it stays stale, tell Butch.</div>';
+ if((S.kalTs&&Date.now()-S.kalTs>12*60000)||(!S.kalTs&&S.err.kal))w+='<div class="warn">Kalshi prices last updated '+(S.kalTs?Math.round((Date.now()-S.kalTs)/60000)+" min ago":"a while ago")+'. Game scores above are still live from ESPN. Prices refresh whenever they move (at least every 5 min); if this sticks around, tell Butch.</div>';
  $("warn").innerHTML=w;
  detect(cs);
  if(window.GDrefresh)GDrefresh();
