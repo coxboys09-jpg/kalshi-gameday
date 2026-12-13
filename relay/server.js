@@ -17,9 +17,9 @@ async function get(path){
   return r.json();
 }
 function slim(m){
-  return { t:m.ticker, ev:m.event_ticker, title:m.yes_sub_title, sub:m.no_sub_title,
-    bid:num(m.yes_bid_dollars), ask:num(m.yes_ask_dollars), last:num(m.last_price_dollars), prev:num(m.previous_price_dollars),
-    vol:num(m.volume_fp), vol24:num(m.volume_24h_fp), oi:num(m.open_interest_fp), status:m.status, result:m.result||"" };
+  return { t:m.ticker, ev:m.event_ticker, title:m.yes_sub_title,
+    bid:num(m.yes_bid_dollars), ask:num(m.yes_ask_dollars), last:num(m.last_price_dollars),
+    result:m.result||"" };
 }
 function trend(t, ask, now, mins){
   const h = H[t]; if(!h||ask==null) return null;
@@ -57,7 +57,7 @@ async function poll(){
     }
     const pm = slim(p.market);
     pm.legsDone = null;
-    snap = { ok:true, ts:now, parlay:pm, series:SERIES, markets: out.filter(m=> LEGS.includes(m.t) || (m.ask!=null && m.ask>0 && m.ask<=0.40)) };
+    snap = { ok:true, ts:now, espn:E, parlay:pm, series:SERIES, markets: out.filter(m=> LEGS.includes(m.t) || (m.ask!=null && m.ask>=0.02 && m.ask<=0.30)) };
   }catch(e){ snap = { ...snap, ok:false, error:String(e), errTs:now }; console.error(new Date().toISOString(), String(e)); }
 }
 poll(); setInterval(poll, 15000);
@@ -69,3 +69,44 @@ http.createServer((req,res)=>{
   if(req.method==="GET" && u==="/health"){ res.writeHead(200,{...h,"Content-Type":"text/plain"}); return res.end("ok "+snap.ts); }
   res.writeHead(404,h); res.end("not found");
 }).listen(8787,"127.0.0.1",()=>console.log("relay on 8787"));
+
+// ---- ESPN relay (iOS in-app browsers can't fetch ESPN directly) ----
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/";
+const LEGP = [["CLE","KC Concepcion Jr."],["BUF","James Cook III"],["GB","Matthew Golden"],["CHI","Rome Odunze"],["KC","Josh Downs"],["SF","Mike Evans"],["CAR","Chuba Hubbard"],["SEA","AJ Barner"],["TB","Bucky Irving"],["DET","Sam LaPorta"]];
+const LEGTEAMS = new Set(LEGP.map(x=>x[0]));
+const lastName = s => (s||"").toLowerCase().replace(/[.'’]/g,"").replace(/\b(jr|sr|ii|iii|iv)\b/g,"").trim().split(/\s+/).pop();
+const LEGLAST = LEGP.map(x=>[x[0], lastName(x[1])]);
+const KEEPCAT = new Set(["receiving","rushing","kickReturns","puntReturns","passing","interceptions","defensive"]);
+let E = { at:0, games:{}, sums:{} };
+async function espnGet(p){ const r = await fetch(ESPN+p,{headers:{"user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36","accept":"application/json"},signal:AbortSignal.timeout(10000)}); if(!r.ok) throw new Error("espn "+p.slice(0,30)+" "+r.status); return r.json(); }
+async function pollEspn(){
+  try{
+    const sb = await espnGet("scoreboard?limit=100");
+    const g = {};
+    for(const e of sb.events||[]){
+      const c=e.competitions[0]; let home,away; for(const t of c.competitors){ if(t.homeAway==="home") home=t; else away=t; }
+      const sit=c.situation||null;
+      g[e.id]={id:e.id,date:e.date,state:e.status.type.state,name:e.status.type.name,detail:e.status.type.shortDetail,period:e.status.period,clock:e.status.displayClock,
+        home:{id:home.team.id,ab:home.team.abbreviation,score:+home.score||0,logo:home.team.logo},away:{id:away.team.id,ab:away.team.abbreviation,score:+away.score||0,logo:away.team.logo},
+        sit:sit?{rz:!!sit.isRedZone,poss:sit.possession,dd:sit.downDistanceText||sit.shortDownDistanceText||"",pt:sit.possessionText||"",last:(sit.lastPlay&&sit.lastPlay.text)||""}:null};
+    }
+    const sums = {...E.sums};
+    const ids = Object.values(g).filter(x=>x.state!=="pre" && (LEGTEAMS.has(x.home.ab)||LEGTEAMS.has(x.away.ab))).map(x=>x.id);
+    await Promise.all(ids.map(async id=>{
+      if(E.games[id] && E.games[id].state==="post" && g[id].state==="post" && sums[id]) return; // final already captured
+      try{
+        const sm = await espnGet("summary?event="+id);
+        const players = ((sm.boxscore&&sm.boxscore.players)||[]).filter(t=>LEGTEAMS.has(t.team.abbreviation)).map(t=>{
+          const lasts = LEGLAST.filter(x=>x[0]===t.team.abbreviation).map(x=>x[1]);
+          return { team:{abbreviation:t.team.abbreviation}, statistics:(t.statistics||[]).filter(c=>KEEPCAT.has(c.name)).map(c=>({name:c.name,labels:c.labels,
+            athletes:(c.athletes||[]).filter(a=>lasts.includes(lastName(a.athlete&&a.athlete.displayName))).map(a=>({athlete:{displayName:a.athlete.displayName},stats:a.stats}))})).filter(c=>c.athletes.length) };
+        });
+        const scoringPlays = (sm.scoringPlays||[]).filter(p=>/touchdown/i.test(((p.type&&p.type.text)||"")+" "+(p.text||""))).map(p=>({type:{text:p.type&&p.type.text},text:p.text,team:{abbreviation:p.team&&p.team.abbreviation}}));
+        sums[id] = { boxscore:{players}, scoringPlays, at:Date.now() };
+      }catch(e){ console.error(new Date().toISOString(), String(e)); }
+    }));
+    E = { at:Date.now(), games:g, sums };
+  }catch(e){ console.error(new Date().toISOString(), String(e)); }
+}
+pollEspn(); setInterval(pollEspn, 15000);
+

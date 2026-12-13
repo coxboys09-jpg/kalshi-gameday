@@ -252,7 +252,7 @@ function renderHero(cs){
   h+='<div class="stat"><div class="l">Max payout</div><div class="v">'+fmt$(mx)+'</div></div>';
   if(pos.cost)h+='<div class="stat"><div class="l">In: '+fmt$(pos.cost)+'</div><div class="v '+(now!=null&&now>=pos.cost?"up":"dn")+'">'+(busted?fmt$(-pos.cost):now!=null?((now-pos.cost>=0?"+":"")+fmt$(now-pos.cost)):"–")+'</div></div>'}
  else h+='<div class="stat"><div class="l">Your position</div><div class="v"><a href="#" id="setpos" style="color:var(--blu)">set it →</a></div></div>';
- h+='</div><div class="sub" style="margin-top:8px">Updated '+ct(Date.now())+' · ESPN '+(S.espnAt?Math.round((Date.now()-S.espnAt)/1000)+"s":"–")+' ago · Kalshi '+(S.kalTs?Math.round((Date.now()-S.kalTs)/1000)+"s":"–")+' old'+(S.kalSrc==="backup"?" (backup feed, up to 5 min late)":"")+'</div>';
+ h+='</div><div class="sub" style="margin-top:8px">Updated '+ct(Date.now())+' · ESPN '+(S.espnAt?Math.round((Date.now()-S.espnAt)/1000)+"s":"–")+(S.espnSrc==="direct"?" (direct)":"")+' ago · Kalshi '+(S.kalTs?Math.round((Date.now()-S.kalTs)/1000)+"s":"–")+' old'+(S.kalSrc==="backup"?" (backup feed, up to 5 min late)":"")+'</div>';
  var el=$("hero");el.className=cls;el.innerHTML=h;
  var sp=$("setpos");if(sp)sp.onclick=function(e){e.preventDefault();openPos()};
 }
@@ -340,7 +340,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 var busy=false;
 function tick(){
  if(busy)return;busy=true;S.cycle++;
- loadEspn().then(function(){return Promise.all([loadSums(),loadKalshi()])}).then(render).catch(function(e){console.error(e)}).then(function(){busy=false});
+ loadKalshi().then(function(){var e=S.kal&&S.kal.espn;if(e&&e.at&&Date.now()-e.at<90000&&Object.keys(e.games||{}).length){S.games=e.games;S.sums=e.sums||{};S.espnAt=e.at;S.espnSrc="relay";S.err.espn=null;return}S.espnSrc="direct";return loadEspn().then(loadSums)}).then(render).catch(function(e){console.error(e)}).then(function(){busy=false});
 }
 tick();setInterval(tick,15000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)tick()});
